@@ -331,10 +331,6 @@
                 <span>英語をカタカナ発音に変換（OFFで英語のまま残す）</span>
               </label>
               <label class="flex items-center gap-2 cursor-pointer sm:col-span-2">
-                <input type="checkbox" id="opt-debug-en" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
-                <span>英語発音デバッグ情報を表示（単語・IPA候補・選択理由）</span>
-              </label>
-              <label class="flex items-center gap-2 cursor-pointer sm:col-span-2">
                 <input type="checkbox" id="opt-exclude" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
                 <span>除外文字を使用する（一致する文字は平仮名・片仮名共通で変換しない）</span>
               </label>
@@ -509,7 +505,7 @@
               <tr>
                 <th class="py-2 px-2.5 font-semibold">#</th>
                 <th class="py-2 px-2.5 font-semibold">暗号文字</th>
-                <th class="py-2 px-2.5 font-semibold">推定状態（2.3 / 2.4）</th>
+                <th class="py-2 px-2.5 font-semibold">推定状態（2.2 / 2.4）</th>
                 <th class="py-2 px-2.5 font-semibold">元文字の候補</th>
                 <th class="py-2 px-2.5 font-semibold">出力</th>
               </tr>
@@ -533,34 +529,130 @@
       <div class="px-5 py-4 border-b border-orange-100 bg-white flex items-center justify-between">
         <h2 class="font-bold text-slate-900 text-base sm:text-lg flex items-center gap-2">
           <i data-lucide="file-text" class="w-5 h-5 text-indigo-600"></i>
-          <span>暗号化ルール仕様</span>
+          <span>ろんこーど！の変換ルール</span>
         </h2>
         <button type="button" data-close-modal="modal-rules" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
-      <div class="p-5 overflow-y-auto thin-scroll space-y-4 text-xs sm:text-sm text-slate-700">
-        <div class="bg-white rounded-xl p-4 border border-orange-100 shadow-2xs space-y-1.5">
-          <h3 class="font-bold text-slate-900">1. 基本的な文字変換</h3>
-          <ul class="list-disc pl-4 space-y-1">
-            <li><strong>五十音 +3行移動:</strong> あ→た、まみむめも→わいうえを、ら→か、なにぬねの→やいゆえよ、わを→さそ。カタカナも同じ方式で変換し、カタカナのまま表記します。</li>
-            <li><strong>濁音・半濁音:</strong> が・ざ・だ・ば・ぱ行 → だ・ば・ぱ・が・ざ行。</li>
-            <li><strong>拗音:</strong> きゃ・ぎゃ・しゃ・じゃ・ちゃ・にゃ・ひゃ・びゃ・ぴゃ・みゃ・りゃ → しゃ・びゃ・じゃ・きゃ・ぴゃ・ちゃ・みゃ・ぎゃ・りゃ・にゃ・ひゃ（1文字扱い・他の変換なし）。</li>
-            <li><strong>小書き「ぁぃぅぇぉ / ァィゥェォ」:</strong> 前の文字と合わせて1文字扱いとし、小書き部分のみ独立して「ぁぃぅぇぉ→ぇぅぁぉぃ」（カタカナも同様）へ変換。五十音・濁音・拗音・第2段階の対象外。</li>
-            <li><strong>「ヴ」の扱い:</strong> 「ヴ」単体は完全に変換対象外（そのまま残す）ですが文字カウント対象です。「ヴァ・ヴィ・ヴェ・ヴォ」等は1文字扱いとし、小書き部分のみ「ぁぃぅぇぉ→ぇぅぁぉぃ」で変換します。</li>
-            <li><strong>促音「っ / ッ」:</strong> 変換せず1文字扱い（他の変換なし）。</li>
-            <li><strong>記号・伸ばし棒「ー」・英語（そのまま残した場合）・文末:</strong> 変換せずカウント対象外。文末記号（<code>。！？!?.</code>）で文単位カウンターをリセット。改行は文区切りにしない。その他の規定外文字は非文末の <code>?</code>。</li>
+      <div class="p-5 overflow-y-auto thin-scroll space-y-4 text-xs sm:text-sm text-slate-700 leading-relaxed">
+        <div class="text-center space-y-0.5">
+          <p class="font-bold text-slate-900 text-sm sm:text-base">ほんの少し複雑だよ！</p>
+          <p class="font-semibold text-slate-600 text-xs sm:text-sm">暇なら読んでね！</p>
+        </div>
+
+        <div class="bg-white rounded-xl p-4 border border-orange-100 shadow-2xs space-y-3">
+          <h3 class="font-bold text-slate-900 text-sm sm:text-base">1. 基本的な文字変換</h3>
+          <ul class="list-disc pl-5 space-y-2.5">
+            <li>
+              <strong>五十音の3行移動：</strong> 五十音の各行を3行先の文字に変換します。
+              <ul class="list-disc pl-5 mt-1 space-y-0.5">
+                <li>例：あいうえお → たちつてと</li>
+                <li>なにぬねの → やいゆえよ</li>
+                <li>まみむめも → わいうえを</li>
+                <li>らりるれろ → かきくけこ</li>
+                <li>わを → さそ</li>
+              </ul>
+              <p class="mt-1">カタカナも同じルールで変換し、カタカナのまま表記します。</p>
+            </li>
+            <li>
+              <strong>濁音・半濁音の変換：</strong> 各行を以下のように入れ替えます。
+              <ul class="list-disc pl-5 mt-1 space-y-0.5">
+                <li>が行 → だ行</li>
+                <li>ざ行 → ば行</li>
+                <li>だ行 → ぱ行</li>
+                <li>ば行 → が行</li>
+                <li>ぱ行 → ざ行</li>
+              </ul>
+            </li>
+            <li>
+              <strong>「ん」の変換：</strong> 元の文章にある「ん」を、登場するたびに「あ・い・う・え・お」の順に変換します。6回目からは再び「あ」に戻ります。登場回数は文章全体で数えます。
+            </li>
+            <li>
+              <strong>拗音の変換：</strong> 「きゃ・きゅ・きょ」など、小さな「ゃ・ゅ・ょ」が付いた文字は、以下のルールで変換します。
+              <div class="mt-2 overflow-x-auto border border-orange-100 rounded-lg max-w-xs">
+                <table class="w-full text-left border-collapse text-xs">
+                  <thead class="bg-orange-50/70 text-slate-800 border-b border-orange-100">
+                    <tr>
+                      <th class="py-1.5 px-3 font-semibold">変換前</th>
+                      <th class="py-1.5 px-3 font-semibold">変換後</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-orange-50">
+                    <tr><td class="py-1 px-3">きゃ行</td><td class="py-1 px-3">しゃ行</td></tr>
+                    <tr><td class="py-1 px-3">ぎゃ行</td><td class="py-1 px-3">びゃ行</td></tr>
+                    <tr><td class="py-1 px-3">しゃ行</td><td class="py-1 px-3">じゃ行</td></tr>
+                    <tr><td class="py-1 px-3">じゃ行</td><td class="py-1 px-3">きゃ行</td></tr>
+                    <tr><td class="py-1 px-3">ちゃ行</td><td class="py-1 px-3">ぴゃ行</td></tr>
+                    <tr><td class="py-1 px-3">にゃ行</td><td class="py-1 px-3">ちゃ行</td></tr>
+                    <tr><td class="py-1 px-3">ひゃ行</td><td class="py-1 px-3">みゃ行</td></tr>
+                    <tr><td class="py-1 px-3">びゃ行</td><td class="py-1 px-3">ぎゃ行</td></tr>
+                    <tr><td class="py-1 px-3">ぴゃ行</td><td class="py-1 px-3">りゃ行</td></tr>
+                    <tr><td class="py-1 px-3">みゃ行</td><td class="py-1 px-3">にゃ行</td></tr>
+                    <tr><td class="py-1 px-3">りゃ行</td><td class="py-1 px-3">ひゃ行</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <p class="mt-1.5">「きゃ」が「しゃ」になるように、「きゅ」は「しゅ」、「きょ」は「しょ」になります。拗音はまとめて1文字として数え、ほかの変換は行いません。</p>
+            </li>
+            <li>
+              <strong>小書き文字「ぁ・ぃ・ぅ・ぇ・ぉ」の変換：</strong> 直前の文字と合わせて1文字として数え、小書き文字の部分だけを変換します。
+              <p class="mt-1 font-bold text-slate-900">ぁ → ぇ、ぃ → ぅ、ぅ → ぁ、ぇ → ぉ、ぉ → ぃ</p>
+              <p class="mt-1">カタカナも同様です。これらの組み合わせは、五十音・濁音・拗音・特殊な文字変換の対象外です。</p>
+            </li>
+            <li>
+              <strong>「ヴ」の扱い：</strong> 「ヴ」単体は変換せず、そのまま1文字として数えます。「ヴァ・ヴィ・ヴェ・ヴォ」などはまとめて1文字として数え、小書き文字の部分だけを変換します。
+            </li>
+            <li>
+              <strong>促音「っ・ッ」の扱い：</strong> 変換せず、そのまま1文字として数えます。ほかの変換も行いません。
+            </li>
+            <li>
+              <strong>記号・英語などの扱い：</strong> 句読点や記号、伸ばし棒「ー」、変換せずに残す設定にした英語は、そのまま表記し、文字数には含めません。ルールに対応していない文字は「?」に置き換えます。
+            </li>
+            <li>
+              <strong>文の区切り：</strong> 「。」「！」「？」「!」「?」「.」を文の終わりとし、文ごとに数えるカウンターをリセットします。ただし、規定外の文字から変換された「?」は文の終わりとして扱いません。また、改行によるリセットも行いません。
+            </li>
           </ul>
         </div>
-        <div class="bg-slate-50 rounded-xl p-4 border border-slate-200/70 space-y-1.5">
-          <h3 class="font-bold text-slate-900">2. 文字変換（優先順: 1 → 2 → 3 → 5 → 4）</h3>
-          <ul class="list-disc pl-4 space-y-1">
-            <li><strong>2.1「ん」の変換:</strong> 変換前「ん」を全体累計で「あ→い→う→え→お」循環変換。</li>
-            <li><strong>2.2「い、う、え」:</strong> 変換後「い・う・え」を文ごとに数え、3回目ごとに「し・す・せ」（残りの変換を行わないが、カウンターは元の「い・う・え」として加算）。</li>
-            <li><strong>2.3 子音消失:</strong> 文ごとに10文字目ごとに子音消失（あ行・ん・拗音・促音・小書き組合せ・ヴは変化せず判定消費）。</li>
-            <li><strong>2.4 母音反転:</strong> 文ごとに10文字目ごとに「あ↔お、い↔え、う→う」。「ん」・拗音・促音・小書き組合せ・ヴ・伸ばし棒「ー」直前では保留し後続文字へ持ち越し（3と4のみ重複可）。</li>
-            <li><strong>2.5 あ行の「ん」化:</strong> 元の文字がや行または「ん」で2.3前にあ行になった文字を全体累計で数え、5回目ごとに「ん」（2.4より優先）。</li>
-          </ul>
+
+        <div class="bg-slate-50 rounded-xl p-4 border border-slate-200/70 space-y-3">
+          <h3 class="font-bold text-slate-900 text-sm sm:text-base">2. 特殊な文字変換</h3>
+          <div class="space-y-1.5">
+            <p>基本的な文字変換を行った後、文字の位置や登場回数に応じて、さらに変換を行います。</p>
+            <p>特殊な文字変換は、原則として1文字につき1種類まで適用されます。複数の変換条件を満たした場合は、以下の番号順に優先します。</p>
+            <p>ただし、2.2「子音消失」と2.4「母音反転」のみ、同じ文字に重複して適用されることがあります。</p>
+          </div>
+
+          <div class="space-y-1">
+            <h4 class="font-bold text-slate-900">2.1 「い・う・え」の変換</h4>
+            <p>変換後の「い・う・え」の登場回数を、それぞれ文ごとに数えます。同じ文字が3回登場するたびに、以下のように変換します。</p>
+            <p class="font-bold text-slate-900">い → し、う → す、え → せ</p>
+            <p>この変換が行われた文字には、ほかの特殊な文字変換を行いません。ただし、各カウンターでは変換前の「い・う・え」として数えます。</p>
+          </div>
+
+          <div class="space-y-1">
+            <h4 class="font-bold text-slate-900">2.2 子音消失</h4>
+            <p>文の10文字目、20文字目、30文字目……の子音を取り除き、母音だけにします。</p>
+            <p>例：さ → あ、ぢ → い、ぬ → う、ぺ → え、も → お</p>
+            <p>あ行・「ん」・拗音・促音・小書き文字との組み合わせ・「ヴ」は変化しません。</p>
+            <p>変換できない文字であっても、子音消失の判定は消費され、次の文字には持ち越されません。</p>
+          </div>
+
+          <div class="space-y-1">
+            <h4 class="font-bold text-slate-900">2.3 あ行の「ん」化</h4>
+            <p>元の文字がや行または「ん」であり、子音消失が行われる前の時点であ行になっている文字を、文章全体で数えます。</p>
+            <p>対象となる文字が5回登場するたびに、その文字を「ん」に変換します。</p>
+            <p>子音消失によって初めてあ行になった文字は、このカウントの対象外です。</p>
+          </div>
+
+          <div class="space-y-1">
+            <h4 class="font-bold text-slate-900">2.4 母音反転</h4>
+            <p>文の10文字目、20文字目、30文字目……の母音を、以下のように入れ替えます。</p>
+            <p class="font-bold text-slate-900">あ ↔ お、い ↔ え、う → う</p>
+            <p>例：か → こ、き → け、す → す</p>
+            <p>「ん」・拗音・促音・小書き文字との組み合わせ・「ヴ」・伸ばし棒「ー」の直前にある文字は、母音反転の対象外です。</p>
+            <p>対象外の文字で母音反転の条件を満たした場合は、変換を保留し、後続の変換可能な文字へ持ち越します。</p>
+          </div>
         </div>
       </div>
     </div>
@@ -1250,7 +1342,7 @@
           sentChar23++;
           sentChar24++;
           const notes = ['「ヴ」: 変換対象外 (そのまま)'];
-          if (sentChar23 % 10 === 0) notes.push(`2.3 子音消失(${sentChar23}文字目): 「ヴ」のため変化なし・判定消費`);
+          if (sentChar23 % 10 === 0) notes.push(`2.2 子音消失(${sentChar23}文字目): 「ヴ」のため変化なし・判定消費`);
           if (sentChar24 % 10 === 0) {
             pending24++;
             notes.push(`2.4 母音反転判定発生(文内${sentChar24}文字目, 保留=${pending24}): 「ヴ」のため持ち越し`);
@@ -1267,7 +1359,7 @@
           const convSmall = formatKanaOutput(SMALL_VOWEL_MAP.get(tk.smallHira) || tk.smallHira, tk.isSmallKatakana);
           const res = tk.type === 'small_vowel_combo' ? (tk.baseChar + convSmall) : convSmall;
           const notes = [`小書き文字変換: ${tk.raw}→${res} (他変換対象外)`];
-          if (sentChar23 % 10 === 0) notes.push(`2.3 子音消失(${sentChar23}文字目): 小書き組合せのため変化なし・判定消費`);
+          if (sentChar23 % 10 === 0) notes.push(`2.2 子音消失(${sentChar23}文字目): 小書き組合せのため変化なし・判定消費`);
           if (sentChar24 % 10 === 0) {
             pending24++;
             notes.push(`2.4 母音反転判定発生(文内${sentChar24}文字目, 保留=${pending24}): 小書き組合せのため持ち越し`);
@@ -1301,7 +1393,7 @@
           current = nVowel;
           origWasYaOrN = true;
           becameARowBefore23 = true;
-          notes.push(`2.1「ん」変換(#${globalNCount}): ${tk.raw}→${formatKanaOutput(nVowel, isKata)}`);
+          notes.push(`1.「ん」の変換(#${globalNCount}): ${tk.raw}→${formatKanaOutput(nVowel, isKata)}`);
         } else if (tk.type === 'gojuon') {
           const info = CHAR_TO_GOJUON.get(tk.hira);
           if (info.row === 7) origWasYaOrN = true;
@@ -1327,7 +1419,7 @@
 
         if (isYouon || isSokuon) {
           if (trigger23) {
-            notes.push(`2.3 子音消失(${sentChar23}文字目): ${isYouon ? '拗音' : '促音'}のため変化なし・判定消費`);
+            notes.push(`2.2 子音消失(${sentChar23}文字目): ${isYouon ? '拗音' : '促音'}のため変化なし・判定消費`);
           }
           if (pending24 > 0 && sentChar24 % 10 === 0) {
             notes.push(`2.4 保留: ${isYouon ? '拗音' : '促音'}のため変換せず持ち越し`);
@@ -1345,21 +1437,21 @@
             if (sentICount % 3 === 0) {
               current = 'し';
               blockedBy22 = true;
-              notes.push(`2.2「い」3回目(${sentICount}): い→し (以降変換スキップ)`);
+              notes.push(`2.1「い」3回目(${sentICount}): い→し (以降変換スキップ)`);
             }
           } else if (current === 'う') {
             sentUCount++;
             if (sentUCount % 3 === 0) {
               current = 'す';
               blockedBy22 = true;
-              notes.push(`2.2「う」3回目(${sentUCount}): う→す (以降変換スキップ)`);
+              notes.push(`2.1「う」3回目(${sentUCount}): う→す (以降変換スキップ)`);
             }
           } else if (current === 'え') {
             sentECount++;
             if (sentECount % 3 === 0) {
               current = 'せ';
               blockedBy22 = true;
-              notes.push(`2.2「え」3回目(${sentECount}): え→せ (以降変換スキップ)`);
+              notes.push(`2.1「え」3回目(${sentECount}): え→せ (以降変換スキップ)`);
             }
           }
         }
@@ -1367,10 +1459,10 @@
         if (blockedBy22) {
           if (origWasYaOrN && becameARowBefore23) {
             globalARowCount++;
-            notes.push(`2.5 カウンター加算のみ(#${globalARowCount})`);
+            notes.push(`2.3 カウンター加算のみ(#${globalARowCount})`);
           }
           if (trigger23) {
-            notes.push(`2.3(${sentChar23}文字目): 2.2実行済みのため変化なし`);
+            notes.push(`2.2(${sentChar23}文字目): 2.1実行済みのため変化なし`);
           }
           const finalRes = formatKanaOutput(current, isKata);
           output += finalRes;
@@ -1380,16 +1472,16 @@
 
         if (trigger23) {
           if (VOWELS.includes(current)) {
-            notes.push(`2.3 子音消失(${sentChar23}文字目): あ行のため変化なし・判定消費`);
+            notes.push(`2.2 子音消失(${sentChar23}文字目): あ行のため変化なし・判定消費`);
           } else if (CHAR_TO_GOJUON.has(current)) {
             const cInfo = CHAR_TO_GOJUON.get(current);
             const dropped = VOWELS[cInfo.col];
-            notes.push(`2.3 子音消失(${sentChar23}文字目): ${current}→${dropped}`);
+            notes.push(`2.2 子音消失(${sentChar23}文字目): ${current}→${dropped}`);
             current = dropped;
           } else if (CHAR_TO_DAKUTEN.has(current)) {
             const dInfo = CHAR_TO_DAKUTEN.get(current);
             const dropped = VOWELS[dInfo.col];
-            notes.push(`2.3 子音消失(${sentChar23}文字目): ${current}→${dropped}`);
+            notes.push(`2.2 子音消失(${sentChar23}文字目): ${current}→${dropped}`);
             current = dropped;
           }
         }
@@ -1398,11 +1490,11 @@
         if (origWasYaOrN && becameARowBefore23) {
           globalARowCount++;
           if (globalARowCount % 5 === 0) {
-            notes.push(`2.5 あ行の「ん」化(#${globalARowCount}): ${current}→ん (2.4より優先)`);
+            notes.push(`2.3 あ行の「ん」化(#${globalARowCount}): ${current}→ん (2.4より優先)`);
             current = 'ん';
             convertedToNBy25 = true;
           } else {
-            notes.push(`2.5 対象カウント(#${globalARowCount}/5)`);
+            notes.push(`2.3 対象カウント(#${globalARowCount}/5)`);
           }
         }
 
@@ -1561,7 +1653,7 @@
           details.push({
             index: idx + 1,
             cipher: tk.raw,
-            state: `文内${sentChar} (2.5あ行ん化${pending24 > 0 ? ', 2.4保留' : ''})`,
+            state: `文内${sentChar} (2.3あ行ん化${pending24 > 0 ? ', 2.4保留' : ''})`,
             candidates: cands,
             out: '?'
           });
@@ -1615,7 +1707,7 @@
         details.push({
           index: idx + 1,
           cipher: tk.raw,
-          state: `文内${sentChar}${trigger23 ? ' [2.3発動]' : ''}${used24 ? ' [2.4逆転]' : ''}`,
+          state: `文内${sentChar}${trigger23 ? ' [2.2発動]' : ''}${used24 ? ' [2.4逆転]' : ''}`,
           candidates: cands,
           out: outChar
         });
@@ -1803,7 +1895,6 @@
         container.innerHTML = '';
         return;
       }
-      const showDebug = document.getElementById('opt-debug-en').checked;
       let html = '';
 
       if (info.unknownTokens.length > 0) {
@@ -1886,28 +1977,6 @@
           </div>
         `;
 
-        if (showDebug) {
-          html += `
-            <div class="bg-slate-900 text-slate-100 rounded-xl p-3 space-y-2">
-              <div class="font-bold text-emerald-300 flex items-center gap-1.5">
-                <i data-lucide="bug" class="w-4 h-4"></i>
-                <span>英語発音デバッグ詳細</span>
-              </div>
-              <div class="space-y-2 max-h-60 overflow-y-auto thin-scroll">
-                ${info.detectedEnglish.map(e => `
-                  <div class="bg-slate-800/90 rounded-lg p-2.5 border border-slate-700 space-y-1">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                      <span class="font-bold text-white">${escapeHtml(e.word)}</span>
-                      <span class="text-emerald-300 mono-jp">${escapeHtml(e.chosen.ipa || '-')} → ${escapeHtml(e.chosen.katakana)}</span>
-                    </div>
-                    <div class="text-[11px] text-amber-300">判定理由: ${escapeHtml(e.reason)}</div>
-                    <div class="text-[11px] text-slate-300 mono-jp">全候補: ${e.candidates.map(c => `${escapeHtml(c.ipa || '-')}[${escapeHtml(c.katakana)} / ${escapeHtml(c.source)}]`).join(' , ')}</div>
-                  </div>
-                `).join('')}
-              </div>
-            </div>
-          `;
-        }
       }
 
       container.innerHTML = html;
@@ -2472,9 +2541,6 @@
       document.getElementById('btn-preprocess').addEventListener('click', runPreprocessAndEncrypt);
       document.getElementById('opt-numbers').addEventListener('change', runPreprocessAndEncrypt);
       document.getElementById('opt-english').addEventListener('change', runPreprocessAndEncrypt);
-      document.getElementById('opt-debug-en').addEventListener('change', () => {
-        renderPreprocessAnalysis(lastPreprocessInfo);
-      });
       document.getElementById('btn-encrypt').addEventListener('click', runEncrypt);
       document.getElementById('editable-kana').addEventListener('input', () => {
         if (document.getElementById('opt-auto-encrypt').checked) runEncrypt();
