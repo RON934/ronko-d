@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ろんこーど！ | 辞書読み込み診断版</title>
+  <title>ろんこーど！ | カスタム暗号スタジオ</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" />
@@ -84,88 +84,16 @@
 </head>
 <body class="bg-gradient-to-br from-rose-50 via-purple-50/70 to-sky-50 text-slate-800 min-h-screen flex flex-col transition-colors duration-300">
 
-  <!-- Dictionary Loading Overlay (Diagnostic Edition) -->
-  <div id="loading-overlay" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs transition-opacity duration-300 p-3 overflow-y-auto">
-    <div id="loading-box" class="bg-white/95 rounded-2xl shadow-2xl border border-indigo-100 px-5 py-5 sm:px-6 sm:py-6 flex flex-col items-center gap-3 max-w-2xl w-full text-center my-auto">
-      <div class="flex items-center justify-between w-full border-b border-slate-100 pb-2.5">
-        <span class="text-xs font-bold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-full">辞書読み込み 診断モード</span>
-        <div class="flex items-center gap-2">
-          <label for="diag-mode-select" class="text-[11px] font-semibold text-slate-600">テスト対象:</label>
-          <select id="diag-mode-select" class="text-xs border border-slate-300 rounded-lg px-2 py-1 bg-white text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-indigo-400">
-            <option value="all">all（3種類すべて）</option>
-            <option value="japanese-only">japanese-only（kuromoji.js＋IPADICのみ）</option>
-            <option value="cmu-only">cmu-only（CMUdictのみ）</option>
-            <option value="ipa-only">ipa-only（ipa-dictのみ）</option>
-          </select>
-          <button type="button" id="btn-diag-run" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-2xs transition">
-            実行
-          </button>
-        </div>
-      </div>
-
-      <div id="loading-status-row" class="flex items-center justify-center gap-3 py-1">
-        <div id="loading-spinner" class="w-8 h-8 rounded-full border-4 border-indigo-200 border-t-indigo-600 animate-spin shrink-0"></div>
-        <p id="loading-text" class="text-sm font-bold text-slate-800 tracking-wide inline-flex items-baseline"><span>Now Loading</span><span class="loading-dots" aria-hidden="true"><span class="loading-dot loading-dot-1">.</span><span class="loading-dot loading-dot-2">.</span><span class="loading-dot loading-dot-3">.</span></span></p>
-      </div>
-
-      <div id="diag-partial-notice" class="hidden w-full text-left bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2.5 text-xs text-amber-800">
-        <p class="font-bold">診断モード（一部辞書のみ）で完了しました</p>
-        <p class="mt-0.5">一部の辞書が未読み込みのため、誤認防止として変換機能は無効のままにしています。変換機能を使う場合は「all（3種類すべて）」を選択して実行してください。</p>
-      </div>
-
-      <div id="loading-error-box" class="hidden flex-col items-center gap-2 w-full bg-rose-50/80 border border-rose-200 rounded-xl px-4 py-3">
+  <!-- Dictionary Loading Overlay -->
+  <div id="loading-overlay" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-xs transition-opacity duration-300">
+    <div id="loading-box" class="bg-white/95 rounded-2xl shadow-2xl border border-indigo-100 px-8 py-6 flex flex-col items-center gap-3 max-w-xs w-[90%] text-center">
+      <div id="loading-spinner" class="w-10 h-10 rounded-full border-4 border-indigo-200 border-t-indigo-600 animate-spin"></div>
+      <p id="loading-text" class="text-sm font-bold text-slate-800 tracking-wide inline-flex items-baseline"><span>Now Loading</span><span class="loading-dots" aria-hidden="true"><span class="loading-dot loading-dot-1">.</span><span class="loading-dot loading-dot-2">.</span><span class="loading-dot loading-dot-3">.</span></span></p>
+      <div id="loading-error-box" class="hidden flex-col items-center gap-3">
         <p class="text-sm font-bold text-rose-600">ロードに失敗したよ。もう1回試してみてね</p>
-        <p id="loading-error-detail" class="hidden text-[11px] text-slate-600 break-all max-w-full"></p>
-        <button type="button" id="btn-retry-load" class="px-4 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition">
+        <p id="loading-error-detail" class="hidden text-[11px] text-slate-500 break-all max-w-full"></p>
+        <button type="button" id="btn-retry-load" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition">
           再読み込み
-        </button>
-      </div>
-
-      <!-- Live Diagnostic Table -->
-      <div class="w-full overflow-x-auto border border-slate-200 rounded-xl bg-slate-50/70">
-        <table class="w-full text-left text-[11px] border-collapse">
-          <thead>
-            <tr class="bg-slate-100 text-slate-600 border-b border-slate-200">
-              <th class="py-2 px-2.5 font-semibold">辞書</th>
-              <th class="py-2 px-2 font-semibold">状態</th>
-              <th class="py-2 px-2 font-semibold">開始時刻</th>
-              <th class="py-2 px-2 font-semibold">DL完了</th>
-              <th class="py-2 px-2 font-semibold">解析完了</th>
-              <th class="py-2 px-2 font-semibold text-right">所要時間</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-slate-200 bg-white">
-            <tr>
-              <td class="py-2 px-2.5 font-semibold text-slate-800">kuromoji.js＋IPADIC</td>
-              <td id="diag-status-kuromoji" class="py-2 px-2 font-bold text-slate-400">未開始</td>
-              <td id="diag-start-kuromoji" class="py-2 px-2 font-mono text-slate-500">-</td>
-              <td id="diag-dl-kuromoji" class="py-2 px-2 font-mono text-slate-500">-</td>
-              <td id="diag-parse-kuromoji" class="py-2 px-2 font-mono text-slate-500">-</td>
-              <td id="diag-dur-kuromoji" class="py-2 px-2 font-mono text-slate-700 text-right">-</td>
-            </tr>
-            <tr>
-              <td class="py-2 px-2.5 font-semibold text-slate-800">CMUdict (JSON)</td>
-              <td id="diag-status-cmu" class="py-2 px-2 font-bold text-slate-400">未開始</td>
-              <td id="diag-start-cmu" class="py-2 px-2 font-mono text-slate-500">-</td>
-              <td id="diag-dl-cmu" class="py-2 px-2 font-mono text-slate-500">-</td>
-              <td id="diag-parse-cmu" class="py-2 px-2 font-mono text-slate-500">-</td>
-              <td id="diag-dur-cmu" class="py-2 px-2 font-mono text-slate-700 text-right">-</td>
-            </tr>
-            <tr>
-              <td class="py-2 px-2.5 font-semibold text-slate-800">ipa-dict (en_US)</td>
-              <td id="diag-status-ipa" class="py-2 px-2 font-bold text-slate-400">未開始</td>
-              <td id="diag-start-ipa" class="py-2 px-2 font-mono text-slate-500">-</td>
-              <td id="diag-dl-ipa" class="py-2 px-2 font-mono text-slate-500">-</td>
-              <td id="diag-parse-ipa" class="py-2 px-2 font-mono text-slate-500">-</td>
-              <td id="diag-dur-ipa" class="py-2 px-2 font-mono text-slate-700 text-right">-</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <div id="diag-footer-actions" class="hidden w-full flex items-center justify-end gap-2">
-        <button type="button" id="btn-close-diag-overlay" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition">
-          アプリ画面へ進む（全辞書完了）
         </button>
       </div>
     </div>
@@ -178,9 +106,6 @@
       <!-- Subtle Top-Right Links: 第三者ライセンス & 利用規約 -->
       <div class="flex flex-wrap items-center justify-end gap-2">
         <div class="flex items-center gap-3">
-          <button type="button" id="btn-open-diag" class="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 transition py-0.5">
-            <span>診断パネル</span>
-          </button>
           <button type="button" id="btn-open-licenses" class="inline-flex items-center gap-1 text-[11px] text-slate-400 hover:text-slate-600 transition py-0.5">
             <i data-lucide="scale" class="w-3 h-3"></i>
             <span>第三者ライセンス</span>
@@ -790,18 +715,6 @@
     let dictWorkerUrl = null;
     let preprocessSeq = 0;
     const pendingPreprocess = new Map();
-
-    // 診断用設定値: 'all' | 'japanese-only' | 'cmu-only' | 'ipa-only'
-    const DEFAULT_DIAGNOSTIC_MODE = 'all';
-    function resolveInitialDiagnosticMode() {
-      try {
-        const params = new URLSearchParams(window.location.search || '');
-        const q = params.get('diag');
-        if (q === 'all' || q === 'japanese-only' || q === 'cmu-only' || q === 'ipa-only') return q;
-      } catch (e) {}
-      return DEFAULT_DIAGNOSTIC_MODE;
-    }
-    let diagnosticLoadMode = resolveInitialDiagnosticMode();
 
     // =========================================================================
     // 2. CIPHER TABLES & CONSTANTS
@@ -1886,61 +1799,7 @@
       });
     }
 
-    function formatDiagTime(ts) {
-      if (!ts) return '-';
-      const d = new Date(ts);
-      const pad = (n, w = 2) => String(n).padStart(w, '0');
-      return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}.${pad(d.getMilliseconds(), 3)}`;
-    }
-
-    function updateDiagRow(dictKey, status, timing, errMsg) {
-      const statusEl = document.getElementById('diag-status-' + dictKey);
-      const startEl = document.getElementById('diag-start-' + dictKey);
-      const dlEl = document.getElementById('diag-dl-' + dictKey);
-      const parseEl = document.getElementById('diag-parse-' + dictKey);
-      const durEl = document.getElementById('diag-dur-' + dictKey);
-      if (!statusEl) return;
-
-      statusEl.textContent = status;
-      statusEl.className = 'py-2 px-2 font-bold ';
-      if (status === '未開始') statusEl.className += 'text-slate-400';
-      else if (status === 'ダウンロード中') statusEl.className += 'text-sky-600';
-      else if (status === '解析中') statusEl.className += 'text-amber-600';
-      else if (status === '完了') statusEl.className += 'text-emerald-600';
-      else if (status === 'エラー') statusEl.className += 'text-rose-600';
-
-      if (timing) {
-        if (timing.startTs) startEl.textContent = formatDiagTime(timing.startTs);
-        if (timing.dlEndTs) dlEl.textContent = formatDiagTime(timing.dlEndTs);
-        if (timing.parseEndTs) parseEl.textContent = formatDiagTime(timing.parseEndTs);
-        if (typeof timing.totalMs === 'number') {
-          const parts = [];
-          if (typeof timing.dlMs === 'number') parts.push(`DL:${timing.dlMs}ms`);
-          if (typeof timing.parseMs === 'number') parts.push(`解析:${timing.parseMs}ms`);
-          durEl.textContent = `${timing.totalMs}ms` + (parts.length ? ` (${parts.join(' / ')})` : '');
-        }
-      } else if (status === '未開始') {
-        startEl.textContent = '-';
-        dlEl.textContent = '-';
-        parseEl.textContent = '-';
-        durEl.textContent = '-';
-      }
-      if (status === 'エラー' && errMsg) {
-        durEl.textContent = errMsg.slice(0, 40);
-      }
-    }
-
-    function resetDiagTable() {
-      ['kuromoji', 'cmu', 'ipa'].forEach(k => updateDiagRow(k, '未開始', null, ''));
-    }
-
-    function startDictionaryLoad(modeOverride) {
-      if (typeof modeOverride === 'string' && modeOverride) {
-        diagnosticLoadMode = modeOverride;
-      }
-      const modeSelect = document.getElementById('diag-mode-select');
-      if (modeSelect) modeSelect.value = diagnosticLoadMode;
-
+    function startDictionaryLoad() {
       loadSessionId++;
       const mySession = loadSessionId;
       dictionariesReady = false;
@@ -1955,6 +1814,7 @@
         loadingTimeoutTimer = null;
       }
 
+      // Reject any pending preprocess requests from prior worker
       for (const [, p] of pendingPreprocess) {
         try { p.reject(new Error('Worker restarted')); } catch (e) {}
       }
@@ -1974,23 +1834,19 @@
       const loadingText = document.getElementById('loading-text');
       const errorBox = document.getElementById('loading-error-box');
       const errorDetailEl = document.getElementById('loading-error-detail');
-      const partialNotice = document.getElementById('diag-partial-notice');
-      const footerActions = document.getElementById('diag-footer-actions');
       const silhouette = document.getElementById('loading-silhouette');
 
-      resetDiagTable();
       overlay.classList.remove('hidden', 'opacity-0');
       spinner.classList.remove('hidden');
       loadingText.classList.remove('hidden');
       errorBox.classList.add('hidden');
       errorBox.classList.remove('flex');
-      if (partialNotice) partialNotice.classList.add('hidden');
-      if (footerActions) footerActions.classList.add('hidden');
       if (errorDetailEl) {
         errorDetailEl.textContent = '';
         errorDetailEl.classList.add('hidden');
       }
 
+      // 15% chance special silhouette effect (rolled once per load attempt)
       if (Math.random() < 0.15) {
         silhouette.classList.remove('hidden');
       } else {
@@ -2041,6 +1897,7 @@
         failLoad('Timeout (20s)');
       }, LOAD_TIMEOUT_MS);
 
+      // Strictly require Web Worker (no main-thread fallback)
       if (typeof Worker === 'undefined' || typeof Blob === 'undefined' || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
         failLoad('Web Worker is not supported in this browser environment.');
         return;
@@ -2063,10 +1920,7 @@
       dictWorker.onmessage = (ev) => {
         if (mySession !== loadSessionId) return;
         const msg = ev.data || {};
-        if (msg.type === 'diagProgress') {
-          if (msg.sessionId !== mySession) return;
-          updateDiagRow(msg.dictKey, msg.status, msg.timing, msg.error);
-        } else if (msg.type === 'loadComplete') {
+        if (msg.type === 'loadComplete') {
           if (msg.sessionId !== mySession || settled) return;
           settled = true;
           if (loadingTimeoutTimer) {
@@ -2078,24 +1932,18 @@
             dictWorkerUrl = null;
           }
 
-          spinner.classList.add('hidden');
-          loadingText.classList.add('hidden');
+          dictionariesReady = true;
+          setActionButtonsEnabled(true);
           silhouette.classList.add('hidden');
+          overlay.classList.add('opacity-0');
+          setTimeout(() => {
+            if (mySession === loadSessionId) overlay.classList.add('hidden');
+          }, 300);
 
-          if (msg.mode === 'all') {
-            dictionariesReady = true;
-            setActionButtonsEnabled(true);
-            if (footerActions) footerActions.classList.remove('hidden');
-            const hasRaw = document.getElementById('raw-input').value.trim();
-            const hasKana = document.getElementById('editable-kana').value.trim();
-            if (hasRaw && !hasKana && manualOverrides.size === 0) {
-              runPreprocessAndEncrypt();
-            }
-          } else {
-            // Partial diagnostic mode: keep conversion disabled so partial state cannot be mistaken for ready
-            dictionariesReady = false;
-            setActionButtonsEnabled(false);
-            if (partialNotice) partialNotice.classList.remove('hidden');
+          const hasRaw = document.getElementById('raw-input').value.trim();
+          const hasKana = document.getElementById('editable-kana').value.trim();
+          if (hasRaw && !hasKana && manualOverrides.size === 0) {
+            runPreprocessAndEncrypt();
           }
         } else if (msg.type === 'loadError') {
           if (msg.sessionId !== mySession) return;
@@ -2124,15 +1972,11 @@
         failLoad('Worker message deserialization error');
       };
 
+      // Yield briefly so the browser paints CSS loading animation before starting Worker tasks
       setTimeout(() => {
         if (mySession !== loadSessionId || settled || !dictWorker) return;
         try {
-          dictWorker.postMessage({
-            type: 'init',
-            sessionId: mySession,
-            timeoutMs: LOAD_TIMEOUT_MS,
-            mode: diagnosticLoadMode
-          });
+          dictWorker.postMessage({ type: 'init', sessionId: mySession, timeoutMs: LOAD_TIMEOUT_MS });
         } catch (err) {
           failLoad('Worker postMessage failed: ' + (err && err.message ? err.message : String(err)));
         }
@@ -2314,24 +2158,13 @@
         copyText(document.getElementById('decode-output-text').textContent);
       });
 
-      document.getElementById('btn-retry-load').addEventListener('click', () => startDictionaryLoad());
-      document.getElementById('btn-diag-run').addEventListener('click', () => {
-        const sel = document.getElementById('diag-mode-select');
-        startDictionaryLoad(sel ? sel.value : 'all');
-      });
-      document.getElementById('btn-close-diag-overlay').addEventListener('click', () => {
-        const ov = document.getElementById('loading-overlay');
-        if (ov) {
-          ov.classList.add('opacity-0');
-          setTimeout(() => ov.classList.add('hidden'), 300);
-        }
-      });
-      document.getElementById('btn-open-diag').addEventListener('click', () => {
-        const ov = document.getElementById('loading-overlay');
-        if (ov) ov.classList.remove('hidden', 'opacity-0');
-      });
+      document.getElementById('btn-retry-load').addEventListener('click', startDictionaryLoad);
 
-      startDictionaryLoad(diagnosticLoadMode);
+      // DIAGNOSTIC MODE: dictionary loading is temporarily disabled.
+      // This copy is only for checking whether the page UI itself remains responsive.
+      const loadingOverlay = document.getElementById('loading-overlay');
+      if (loadingOverlay) loadingOverlay.classList.add('hidden');
+      console.warn('[Diagnostic] Automatic dictionary loading was skipped.');
     }
 
     if (document.readyState === 'loading') {
@@ -3309,13 +3142,8 @@
       if (msg.type === 'init') {
         const sessionId = msg.sessionId;
         const timeoutMs = msg.timeoutMs || 20000;
-        const mode = msg.mode || 'all';
         const startTime = Date.now();
         let finished = false;
-
-        kuromojiTokenizer = null;
-        cmuDict = null;
-        ipaDictEnUs = null;
 
         const cmuCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
         const ipaCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -3328,152 +3156,50 @@
           self.postMessage({ type: 'loadError', sessionId, error: 'Worker timeout (20s)' });
         }, timeoutMs);
 
-        const report = (dictKey, status, timing, error) => {
-          self.postMessage({ type: 'diagProgress', sessionId, dictKey, status, timing: timing || null, error: error || '' });
-        };
+        try {
+          if (typeof kuromoji === 'undefined') {
+            importScripts(KUROMOJI_JS_URL);
+          }
+        } catch (err) {
+          if (!finished) {
+            finished = true;
+            clearTimeout(watchdog);
+            self.postMessage({ type: 'loadError', sessionId, error: 'Failed to load kuromoji.js: ' + (err && err.message ? err.message : String(err)) });
+          }
+          return;
+        }
 
-        const tasks = [];
-
-        // 1. Kuromoji + IPADIC
-        if (mode === 'all' || mode === 'japanese-only') {
-          const pKuromoji = new Promise((resolve, reject) => {
-            const tStart = Date.now();
-            let tDlEnd = null;
-            report('kuromoji', 'ダウンロード中', { startTs: tStart });
-
-            try {
-              if (typeof kuromoji === 'undefined') {
-                importScripts(KUROMOJI_JS_URL);
-              }
-            } catch (err) {
-              const eMsg = 'Failed to load kuromoji.js: ' + (err && err.message ? err.message : String(err));
-              report('kuromoji', 'エラー', { startTs: tStart }, eMsg);
-              return reject(new Error(eMsg));
-            }
-            if (typeof kuromoji === 'undefined') {
-              const eMsg = 'Kuromoji unavailable in Worker';
-              report('kuromoji', 'エラー', { startTs: tStart }, eMsg);
-              return reject(new Error(eMsg));
-            }
-
-            // Track XHR completions to separate dictionary download from trie build
-            const OrigXHR = self.XMLHttpRequest;
-            let activeXhrs = 0;
-            let maxXhrsSeen = 0;
-            if (OrigXHR) {
-              self.XMLHttpRequest = function() {
-                const xhr = new OrigXHR();
-                activeXhrs++;
-                maxXhrsSeen++;
-                const done = () => {
-                  activeXhrs = Math.max(0, activeXhrs - 1);
-                  if (activeXhrs === 0 && maxXhrsSeen >= 1 && !tDlEnd) {
-                    tDlEnd = Date.now();
-                    report('kuromoji', '解析中', { startTs: tStart, dlEndTs: tDlEnd });
-                  }
-                };
-                xhr.addEventListener('loadend', done);
-                return xhr;
-              };
-            }
-
-            kuromoji.builder({ dicPath: KUROMOJI_DIC_URL }).build((err, tokenizer) => {
-              if (OrigXHR) self.XMLHttpRequest = OrigXHR;
-              if (err) {
-                const eMsg = err instanceof Error ? err.message : String(err);
-                report('kuromoji', 'エラー', { startTs: tStart, dlEndTs: tDlEnd }, eMsg);
-                return reject(err instanceof Error ? err : new Error(eMsg));
-              }
-              const tParseEnd = Date.now();
-              if (!tDlEnd) tDlEnd = tParseEnd;
-              report('kuromoji', '完了', {
-                startTs: tStart,
-                dlEndTs: tDlEnd,
-                parseEndTs: tParseEnd,
-                dlMs: tDlEnd - tStart,
-                parseMs: tParseEnd - tDlEnd,
-                totalMs: tParseEnd - tStart
-              });
-              resolve(tokenizer);
-            });
+        const pKuromoji = new Promise((resolve, reject) => {
+          if (typeof kuromoji === 'undefined') return reject(new Error('Kuromoji unavailable in Worker'));
+          kuromoji.builder({ dicPath: KUROMOJI_DIC_URL }).build((err, tokenizer) => {
+            if (err) return reject(err instanceof Error ? err : new Error(String(err)));
+            resolve(tokenizer);
           });
-          tasks.push(pKuromoji.then(tk => { kuromojiTokenizer = tk; }));
-        }
+        });
 
-        // 2. CMUdict (JSON)
-        if (mode === 'all' || mode === 'cmu-only') {
-          const tStart = Date.now();
-          let tDlEnd = null;
-          report('cmu', 'ダウンロード中', { startTs: tStart });
-          const pCmu = fetch(CMUDICT_JSON_URL, cmuCtrl ? { signal: cmuCtrl.signal } : undefined)
-            .then(res => {
-              if (!res.ok) throw new Error('CMUdict HTTP ' + res.status);
-              return res.text();
-            })
-            .then(text => {
-              tDlEnd = Date.now();
-              report('cmu', '解析中', { startTs: tStart, dlEndTs: tDlEnd });
-              const data = JSON.parse(text);
-              const tParseEnd = Date.now();
-              report('cmu', '完了', {
-                startTs: tStart,
-                dlEndTs: tDlEnd,
-                parseEndTs: tParseEnd,
-                dlMs: tDlEnd - tStart,
-                parseMs: tParseEnd - tDlEnd,
-                totalMs: tParseEnd - tStart
-              });
-              return data;
-            })
-            .catch(err => {
-              const eMsg = (err && err.message) ? err.message : String(err);
-              report('cmu', 'エラー', { startTs: tStart, dlEndTs: tDlEnd }, eMsg);
-              throw err;
-            });
-          tasks.push(pCmu.then(d => { cmuDict = d; }));
-        }
+        const pCmu = fetch(CMUDICT_JSON_URL, cmuCtrl ? { signal: cmuCtrl.signal } : undefined)
+          .then(res => {
+            if (!res.ok) throw new Error('CMUdict HTTP ' + res.status);
+            return res.text();
+          })
+          .then(text => JSON.parse(text));
 
-        // 3. ipa-dict (en_US)
-        if (mode === 'all' || mode === 'ipa-only') {
-          const tStart = Date.now();
-          let tDlEnd = null;
-          report('ipa', 'ダウンロード中', { startTs: tStart });
-          const pIpa = fetch(IPADICT_EN_US_URL, ipaCtrl ? { signal: ipaCtrl.signal } : undefined)
-            .then(res => {
-              if (!res.ok) throw new Error('ipa-dict HTTP ' + res.status);
-              return res.text();
-            })
-            .then(text => {
-              tDlEnd = Date.now();
-              report('ipa', '解析中', { startTs: tStart, dlEndTs: tDlEnd });
-              return parseIpaAsyncInWorker(text, startTime, timeoutMs);
-            })
-            .then(map => {
-              const tParseEnd = Date.now();
-              report('ipa', '完了', {
-                startTs: tStart,
-                dlEndTs: tDlEnd,
-                parseEndTs: tParseEnd,
-                dlMs: tDlEnd - tStart,
-                parseMs: tParseEnd - tDlEnd,
-                totalMs: tParseEnd - tStart
-              });
-              return map;
-            })
-            .catch(err => {
-              const eMsg = (err && err.message) ? err.message : String(err);
-              report('ipa', 'エラー', { startTs: tStart, dlEndTs: tDlEnd }, eMsg);
-              throw err;
-            });
-          tasks.push(pIpa.then(m => { ipaDictEnUs = m; }));
-        }
+        const pIpa = fetch(IPADICT_EN_US_URL, ipaCtrl ? { signal: ipaCtrl.signal } : undefined)
+          .then(res => {
+            if (!res.ok) throw new Error('ipa-dict HTTP ' + res.status);
+            return res.text();
+          })
+          .then(text => parseIpaAsyncInWorker(text, startTime, timeoutMs));
 
-        Promise.all(tasks)
-          .then(() => {
+        Promise.all([pKuromoji, pCmu, pIpa])
+          .then(([tokenizer, cmuData, ipaMap]) => {
             if (finished) return;
             finished = true;
             clearTimeout(watchdog);
-            self.postMessage({ type: 'loadComplete', sessionId, mode });
+            kuromojiTokenizer = tokenizer;
+            cmuDict = cmuData;
+            ipaDictEnUs = ipaMap;
+            self.postMessage({ type: 'loadComplete', sessionId });
           })
           .catch(err => {
             if (finished) return;
