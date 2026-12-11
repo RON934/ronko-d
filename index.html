@@ -49,24 +49,39 @@
     .animate-spin-slow {
       animation: spin-slow 8s linear infinite;
     }
+    .loading-dots {
+      display: inline-flex;
+      margin-left: 1px;
+    }
+    .loading-dot {
+      opacity: 0.2;
+      will-change: opacity;
+    }
+    .loading-dot-1 {
+      animation: loadingDot1 2.1s infinite ease-in-out;
+    }
+    .loading-dot-2 {
+      animation: loadingDot2 2.1s infinite ease-in-out;
+    }
+    .loading-dot-3 {
+      animation: loadingDot3 2.1s infinite ease-in-out;
+    }
+    @keyframes loadingDot1 {
+      0%, 6% { opacity: 0.2; }
+      14%, 88% { opacity: 1; }
+      96%, 100% { opacity: 0.2; }
+    }
+    @keyframes loadingDot2 {
+      0%, 30% { opacity: 0.2; }
+      38%, 88% { opacity: 1; }
+      96%, 100% { opacity: 0.2; }
+    }
+    @keyframes loadingDot3 {
+      0%, 58% { opacity: 0.2; }
+      66%, 88% { opacity: 1; }
+      96%, 100% { opacity: 0.2; }
+    }
   </style>
-  <script data-cfasync="false">
-    window.addEventListener('error', function(ev) {
-      var box = document.getElementById('loading-error-box');
-      var sp = document.getElementById('loading-spinner');
-      var txt = document.getElementById('loading-text');
-      if (box) {
-        if (sp) sp.classList.add('hidden');
-        if (txt) txt.classList.add('hidden');
-        box.classList.remove('hidden');
-        box.classList.add('flex');
-        var msg = box.querySelector('p');
-        if (msg && ev && ev.message) {
-          msg.textContent = 'エラーが発生しました: ' + ev.message;
-        }
-      }
-    });
-  </script>
 </head>
 <body class="bg-gradient-to-br from-rose-50 via-purple-50/70 to-sky-50 text-slate-800 min-h-screen flex flex-col transition-colors duration-300">
 
@@ -74,7 +89,7 @@
   <div id="loading-overlay" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-xs transition-opacity duration-300">
     <div id="loading-box" class="bg-white/95 rounded-2xl shadow-2xl border border-indigo-100 px-8 py-6 flex flex-col items-center gap-3 max-w-xs w-[90%] text-center">
       <div id="loading-spinner" class="w-10 h-10 rounded-full border-4 border-indigo-200 border-t-indigo-600 animate-spin"></div>
-      <p id="loading-text" class="text-sm font-bold text-slate-800 tracking-wide">Now Loading.</p>
+      <p id="loading-text" class="text-sm font-bold text-slate-800 tracking-wide inline-flex items-baseline"><span>Now Loading</span><span class="loading-dots" aria-hidden="true"><span class="loading-dot loading-dot-1">.</span><span class="loading-dot loading-dot-2">.</span><span class="loading-dot loading-dot-3">.</span></span></p>
       <div id="loading-error-box" class="hidden flex-col items-center gap-3">
         <p class="text-sm font-bold text-rose-600">ロードに失敗したよ。もう1回試してみてね</p>
         <button type="button" id="btn-retry-load" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition">
@@ -2100,8 +2115,8 @@
     let editingKey = null;
     let dictionariesReady = false;
     let loadSessionId = 0;
-    let loadingDotTimer = null;
     let loadingTimeoutTimer = null;
+    let activeLoadCleanup = null;
 
     function preprocessText(rawText, excludedArg = getExcludedData()) {
       const exData = (excludedArg && Array.isArray(excludedArg.sortedList)) ? excludedArg : buildExcludedData(excludedArg);
@@ -2649,8 +2664,14 @@
       dictionariesReady = false;
       setActionButtonsEnabled(false);
 
-      if (loadingDotTimer) clearInterval(loadingDotTimer);
-      if (loadingTimeoutTimer) clearTimeout(loadingTimeoutTimer);
+      if (typeof activeLoadCleanup === 'function') {
+        try { activeLoadCleanup(); } catch (e) {}
+        activeLoadCleanup = null;
+      }
+      if (loadingTimeoutTimer) {
+        clearTimeout(loadingTimeoutTimer);
+        loadingTimeoutTimer = null;
+      }
 
       const overlay = document.getElementById('loading-overlay');
       const spinner = document.getElementById('loading-spinner');
@@ -2671,17 +2692,28 @@
         silhouette.classList.add('hidden');
       }
 
-      let dotCount = 1;
-      loadingText.textContent = 'Now Loading.';
-      loadingDotTimer = setInterval(() => {
-        dotCount = (dotCount % 3) + 1;
-        loadingText.textContent = 'Now Loading' + '.'.repeat(dotCount);
-      }, 550);
+      const LOAD_TIMEOUT_MS = 20000;
+      const loadStartTime = Date.now();
+      const cleanupCallbacks = [];
+      let cleanedUp = false;
+
+      const cleanupSession = () => {
+        if (cleanedUp) return;
+        cleanedUp = true;
+        if (loadingTimeoutTimer) {
+          clearTimeout(loadingTimeoutTimer);
+          loadingTimeoutTimer = null;
+        }
+        while (cleanupCallbacks.length > 0) {
+          const fn = cleanupCallbacks.pop();
+          try { fn(); } catch (e) {}
+        }
+      };
+      activeLoadCleanup = cleanupSession;
 
       const failLoad = () => {
         if (mySession !== loadSessionId) return;
-        clearInterval(loadingDotTimer);
-        clearTimeout(loadingTimeoutTimer);
+        cleanupSession();
         spinner.classList.add('hidden');
         loadingText.classList.add('hidden');
         silhouette.classList.add('hidden');
@@ -2689,15 +2721,36 @@
         errorBox.classList.add('flex');
       };
 
-      loadingTimeoutTimer = setTimeout(failLoad, 20000);
+      loadingTimeoutTimer = setTimeout(failLoad, LOAD_TIMEOUT_MS);
+
+      // Watchdog Web Worker for timeout tracking off the main thread
+      try {
+        const watchdogCode = 'self.onmessage=function(e){var ms=(e.data&&e.data.ms)||20000;setTimeout(function(){self.postMessage("timeout");},ms);};';
+        const wBlob = new Blob([watchdogCode], { type: 'application/javascript' });
+        const wUrl = URL.createObjectURL(wBlob);
+        const wTimer = new Worker(wUrl);
+        const stopWatchdog = () => {
+          try { wTimer.terminate(); } catch (e) {}
+          try { URL.revokeObjectURL(wUrl); } catch (e) {}
+        };
+        cleanupCallbacks.push(stopWatchdog);
+        wTimer.onmessage = (ev) => {
+          if (ev.data === 'timeout') failLoad();
+        };
+        wTimer.onerror = () => { stopWatchdog(); };
+        wTimer.postMessage({ ms: LOAD_TIMEOUT_MS });
+      } catch (e) {
+        // Fallback to main-thread setTimeout already armed above
+      }
 
       const parseIpaAsync = (tsvText) => new Promise((resolve, reject) => {
         const map = new Map();
         const len = tsvText.length;
         let pos = 0;
-        const CHUNK_LINES = 4000;
+        const CHUNK_LINES = 500;
         function step() {
           if (mySession !== loadSessionId) return reject(new Error('Cancelled'));
+          if (Date.now() - loadStartTime >= LOAD_TIMEOUT_MS) return reject(new Error('Timeout'));
           let count = 0;
           while (pos < len && count < CHUNK_LINES) {
             let nl = tsvText.indexOf('\n', pos);
@@ -2721,7 +2774,114 @@
         setTimeout(step, 0);
       });
 
-      // Yield briefly so the browser paints "Now Loading." and starts dot animation before heavy work
+      const loadCmuDictFallbackFetch = (url, timeoutMs) => {
+        const cmuController = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        if (cmuController) {
+          cleanupCallbacks.push(() => {
+            try { cmuController.abort(); } catch (e) {}
+          });
+        }
+        const t = cmuController ? setTimeout(() => {
+          try { cmuController.abort(); } catch (e) {}
+        }, timeoutMs || 20000) : null;
+        return fetch(url, cmuController ? { signal: cmuController.signal } : undefined)
+          .then(res => {
+            if (!res.ok) throw new Error('CMUdict HTTP ' + res.status);
+            return res.json();
+          })
+          .finally(() => {
+            if (t) clearTimeout(t);
+          });
+      };
+
+      const loadCmuDictWithWorker = (url, timeoutMs) => new Promise((resolve, reject) => {
+        if (typeof Worker === 'undefined' || typeof Blob === 'undefined' || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
+          loadCmuDictFallbackFetch(url, timeoutMs).then(resolve, reject);
+          return;
+        }
+
+        let worker = null;
+        let workerUrl = null;
+        let settled = false;
+
+        const disposeWorker = () => {
+          if (worker) {
+            try { worker.terminate(); } catch (e) {}
+            worker = null;
+          }
+          if (workerUrl) {
+            try { URL.revokeObjectURL(workerUrl); } catch (e) {}
+            workerUrl = null;
+          }
+        };
+        cleanupCallbacks.push(disposeWorker);
+
+        const fallbackToFetch = () => {
+          if (settled) return;
+          settled = true;
+          disposeWorker();
+          loadCmuDictFallbackFetch(url, timeoutMs).then(resolve, reject);
+        };
+
+        const finishErr = (err) => {
+          if (settled) return;
+          settled = true;
+          disposeWorker();
+          reject(err instanceof Error ? err : new Error(String(err || 'CMUdict worker error')));
+        };
+
+        try {
+          const workerCode = [
+            'self.onmessage = async function(ev) {',
+            '  var cfg = ev.data || {};',
+            '  var controller = typeof AbortController !== "undefined" ? new AbortController() : null;',
+            '  var timer = controller ? setTimeout(function() { controller.abort(); }, cfg.timeoutMs || 20000) : null;',
+            '  try {',
+            '    var res = await fetch(cfg.url, controller ? { signal: controller.signal } : undefined);',
+            '    if (!res.ok) throw new Error("CMUdict HTTP " + res.status);',
+            '    var text = await res.text();',
+            '    var data = JSON.parse(text);',
+            '    if (timer) clearTimeout(timer);',
+            '    self.postMessage({ ok: true, data: data });',
+            '  } catch (err) {',
+            '    if (timer) clearTimeout(timer);',
+            '    self.postMessage({ ok: false, error: (err && err.message) ? err.message : String(err) });',
+            '  }',
+            '};'
+          ].join('\n');
+          const blob = new Blob([workerCode], { type: 'application/javascript' });
+          workerUrl = URL.createObjectURL(blob);
+          worker = new Worker(workerUrl);
+        } catch (err) {
+          fallbackToFetch();
+          return;
+        }
+
+        worker.onmessage = (ev) => {
+          if (settled) return;
+          const payload = ev.data;
+          if (!payload || payload.ok !== true) {
+            finishErr(new Error(payload && payload.error ? payload.error : 'CMUdict parse failed'));
+            return;
+          }
+          settled = true;
+          disposeWorker();
+          resolve(payload.data);
+        };
+        worker.onerror = () => {
+          fallbackToFetch();
+        };
+        worker.onmessageerror = () => {
+          fallbackToFetch();
+        };
+
+        try {
+          worker.postMessage({ url, timeoutMs });
+        } catch (err) {
+          fallbackToFetch();
+        }
+      });
+      // Yield briefly so the browser paints loading UI before starting network & parsing work
       setTimeout(() => {
         if (mySession !== loadSessionId) return;
 
@@ -2733,21 +2893,30 @@
           });
         });
 
-        const pCmu = fetch(CMUDICT_JSON_URL).then(res => {
-          if (!res.ok) throw new Error('CMUdict HTTP ' + res.status);
-          return res.json();
-        });
+        const remainingMs = Math.max(1000, LOAD_TIMEOUT_MS - (Date.now() - loadStartTime));
+        const pCmu = loadCmuDictWithWorker(CMUDICT_JSON_URL, remainingMs);
 
-        const pIpa = fetch(IPADICT_EN_US_URL).then(res => {
-          if (!res.ok) throw new Error('ipa-dict HTTP ' + res.status);
-          return res.text();
-        }).then(parseIpaAsync);
+        const ipaController = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        if (ipaController) {
+          cleanupCallbacks.push(() => {
+            try { ipaController.abort(); } catch (e) {}
+          });
+        }
+        const pIpa = fetch(IPADICT_EN_US_URL, ipaController ? { signal: ipaController.signal } : undefined)
+          .then(res => {
+            if (!res.ok) throw new Error('ipa-dict HTTP ' + res.status);
+            return res.text();
+          })
+          .then(parseIpaAsync);
 
         Promise.all([pKuromoji, pCmu, pIpa])
           .then(([tokenizer, cmuData, ipaMap]) => {
             if (mySession !== loadSessionId) return;
-            clearInterval(loadingDotTimer);
-            clearTimeout(loadingTimeoutTimer);
+            if (Date.now() - loadStartTime >= LOAD_TIMEOUT_MS) {
+              failLoad();
+              return;
+            }
+            cleanupSession();
 
             kuromojiTokenizer = tokenizer;
             cmuDict = cmuData;
@@ -2761,7 +2930,9 @@
               if (mySession === loadSessionId) overlay.classList.add('hidden');
             }, 300);
 
-            if (document.getElementById('raw-input').value.trim()) {
+            const hasRaw = document.getElementById('raw-input').value.trim();
+            const hasKana = document.getElementById('editable-kana').value.trim();
+            if (hasRaw && !hasKana && manualOverrides.size === 0) {
               runPreprocessAndEncrypt();
             }
           })
