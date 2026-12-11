@@ -87,10 +87,18 @@
   <!-- Dictionary Loading Overlay (Diagnostic Edition) -->
   <div id="loading-overlay" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs transition-opacity duration-300 p-3 overflow-y-auto">
     <div id="loading-box" class="bg-white/95 rounded-2xl shadow-2xl border border-indigo-100 px-5 py-5 sm:px-6 sm:py-6 flex flex-col items-center gap-3 max-w-2xl w-full text-center my-auto">
-      <div class="flex items-center justify-between w-full border-b border-slate-100 pb-2.5">
-        <span class="text-xs font-bold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-full">辞書読み込み 診断モード</span>
+      <div class="flex flex-wrap items-center justify-between gap-2 w-full border-b border-slate-100 pb-2.5">
         <div class="flex items-center gap-2">
-          <label for="diag-mode-select" class="text-[11px] font-semibold text-slate-600">テスト対象:</label>
+          <span class="text-xs font-bold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-full">辞書読み込み 診断モード</span>
+          <span id="diag-active-source-badge" class="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">配信方式: 自サイト内配信 (local)</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <label for="diag-source-select" class="text-[11px] font-semibold text-slate-600">配信:</label>
+          <select id="diag-source-select" class="text-xs border border-slate-300 rounded-lg px-2 py-1 bg-white text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-indigo-400">
+            <option value="local">local（自サイト内）</option>
+            <option value="cdn">cdn（外部CDN）</option>
+          </select>
+          <label for="diag-mode-select" class="text-[11px] font-semibold text-slate-600">対象:</label>
           <select id="diag-mode-select" class="text-xs border border-slate-300 rounded-lg px-2 py-1 bg-white text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-indigo-400">
             <option value="all">all（3種類すべて）</option>
             <option value="japanese-only">japanese-only（kuromoji.js＋IPADICのみ）</option>
@@ -162,6 +170,17 @@
             </tr>
           </tbody>
         </table>
+      </div>
+
+      <!-- Resolved Source URLs Display -->
+      <div id="diag-urls-box" class="w-full text-left border border-slate-200 rounded-xl bg-slate-50 px-3 py-2.5 text-[11px] space-y-1">
+        <p class="font-bold text-slate-700">使用中の取得先URL（Workerへ渡される絶対URL）:</p>
+        <div class="grid grid-cols-1 gap-0.5 font-mono text-[10px] text-slate-600 break-all">
+          <div><span class="font-semibold text-slate-700">kuromoji.js:</span> <span id="diag-url-kuromoji-js">-</span></div>
+          <div><span class="font-semibold text-slate-700">IPADIC:</span> <span id="diag-url-kuromoji-dic">-</span></div>
+          <div><span class="font-semibold text-slate-700">CMUdict:</span> <span id="diag-url-cmu">-</span></div>
+          <div><span class="font-semibold text-slate-700">ipa-dict:</span> <span id="diag-url-ipa">-</span></div>
+        </div>
       </div>
 
       <div id="diag-footer-actions" class="hidden w-full flex items-center justify-end gap-2">
@@ -803,6 +822,61 @@
       return DEFAULT_DIAGNOSTIC_MODE;
     }
     let diagnosticLoadMode = resolveInitialDiagnosticMode();
+
+    // 配信方式設定: 'local' (自サイト内配信・デフォルト) | 'cdn' (従来の外部CDN配信)
+    const DEFAULT_ASSET_SOURCE = 'local';
+    function resolveInitialAssetSource() {
+      try {
+        const params = new URLSearchParams(window.location.search || '');
+        const s = params.get('source');
+        if (s === 'local' || s === 'cdn') return s;
+      } catch (e) {}
+      return DEFAULT_ASSET_SOURCE;
+    }
+    let assetSourceMode = resolveInitialAssetSource();
+
+    const CDN_URLS = {
+      kuromojiJs: 'https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/build/kuromoji.js',
+      kuromojiDic: 'https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/dict/',
+      cmuJson: 'https://cdn.jsdelivr.net/npm/@piper-plus/g2p@0.5.0/data/cmudict_data.json',
+      ipaTxt: 'https://cdn.jsdelivr.net/gh/open-dict-data/ipa-dict@44accfb5b0c4c7c146e666c9c7161a5b66e61720/data/en_US.txt'
+    };
+
+    function resolveDictionaryUrls(sourceMode) {
+      if (sourceMode === 'cdn') {
+        return { ...CDN_URLS };
+      }
+      const baseHref = (typeof window !== 'undefined' && window.location && window.location.href)
+        ? window.location.href
+        : 'http://localhost/';
+      return {
+        kuromojiJs: new URL('./assets/vendor/kuromoji/kuromoji.js', baseHref).href,
+        kuromojiDic: new URL('./assets/vendor/kuromoji/dict/', baseHref).href,
+        cmuJson: new URL('./assets/dicts/cmudict_data.json', baseHref).href,
+        ipaTxt: new URL('./assets/dicts/en_US.txt', baseHref).href
+      };
+    }
+
+    function updateDiagSourceDisplay(sourceMode, urls) {
+      const badge = document.getElementById('diag-active-source-badge');
+      const sel = document.getElementById('diag-source-select');
+      if (sel) sel.value = sourceMode;
+      if (badge) {
+        if (sourceMode === 'cdn') {
+          badge.textContent = '配信方式: 外部CDN配信 (cdn)';
+          badge.className = 'text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full';
+        } else {
+          badge.textContent = '配信方式: 自サイト内配信 (local)';
+          badge.className = 'text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full';
+        }
+      }
+      const u = urls || resolveDictionaryUrls(sourceMode);
+      const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+      setTxt('diag-url-kuromoji-js', u.kuromojiJs);
+      setTxt('diag-url-kuromoji-dic', u.kuromojiDic);
+      setTxt('diag-url-cmu', u.cmuJson);
+      setTxt('diag-url-ipa', u.ipaTxt);
+    }
 
     // =========================================================================
     // 2. CIPHER TABLES & CONSTANTS
@@ -1935,12 +2009,17 @@
       ['kuromoji', 'cmu', 'ipa'].forEach(k => updateDiagRow(k, '未開始', null, ''));
     }
 
-    function startDictionaryLoad(modeOverride) {
+    function startDictionaryLoad(modeOverride, sourceOverride) {
       if (typeof modeOverride === 'string' && modeOverride) {
         diagnosticLoadMode = modeOverride;
       }
+      if (sourceOverride === 'local' || sourceOverride === 'cdn') {
+        assetSourceMode = sourceOverride;
+      }
       const modeSelect = document.getElementById('diag-mode-select');
       if (modeSelect) modeSelect.value = diagnosticLoadMode;
+      const resolvedUrls = resolveDictionaryUrls(assetSourceMode);
+      updateDiagSourceDisplay(assetSourceMode, resolvedUrls);
 
       loadSessionId++;
       const mySession = loadSessionId;
@@ -2134,7 +2213,9 @@
             type: 'init',
             sessionId: mySession,
             timeoutMs: LOAD_TIMEOUT_MS,
-            mode: diagnosticLoadMode
+            mode: diagnosticLoadMode,
+            sourceMode: assetSourceMode,
+            urls: resolvedUrls
           });
         } catch (err) {
           failLoad('Worker postMessage failed: ' + (err && err.message ? err.message : String(err)));
@@ -2320,7 +2401,12 @@
       document.getElementById('btn-retry-load').addEventListener('click', () => startDictionaryLoad());
       document.getElementById('btn-diag-run').addEventListener('click', () => {
         const sel = document.getElementById('diag-mode-select');
-        startDictionaryLoad(sel ? sel.value : 'all');
+        const srcSel = document.getElementById('diag-source-select');
+        startDictionaryLoad(sel ? sel.value : 'all', srcSel ? srcSel.value : assetSourceMode);
+      });
+      document.getElementById('diag-source-select').addEventListener('change', (ev) => {
+        assetSourceMode = ev.target.value === 'cdn' ? 'cdn' : 'local';
+        updateDiagSourceDisplay(assetSourceMode, resolveDictionaryUrls(assetSourceMode));
       });
       document.getElementById('btn-close-diag-overlay').addEventListener('click', () => {
         const ov = document.getElementById('loading-overlay');
@@ -2337,6 +2423,7 @@
       setActionButtonsEnabled(false);
       const diagSel = document.getElementById('diag-mode-select');
       if (diagSel) diagSel.value = diagnosticLoadMode;
+      updateDiagSourceDisplay(assetSourceMode, resolveDictionaryUrls(assetSourceMode));
     }
 
     if (document.readyState === 'loading') {
@@ -2351,10 +2438,12 @@
     let cmuDict = null;
     let ipaDictEnUs = null;
 
-    const KUROMOJI_JS_URL = 'https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/build/kuromoji.js';
-    const KUROMOJI_DIC_URL = 'https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/dict/';
-    const CMUDICT_JSON_URL = 'https://cdn.jsdelivr.net/npm/@piper-plus/g2p@0.5.0/data/cmudict_data.json';
-    const IPADICT_EN_US_URL = 'https://cdn.jsdelivr.net/gh/open-dict-data/ipa-dict@master/data/en_US.txt';
+    const DEFAULT_CDN_URLS = {
+      kuromojiJs: 'https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/build/kuromoji.js',
+      kuromojiDic: 'https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/dict/',
+      cmuJson: 'https://cdn.jsdelivr.net/npm/@piper-plus/g2p@0.5.0/data/cmudict_data.json',
+      ipaTxt: 'https://cdn.jsdelivr.net/gh/open-dict-data/ipa-dict@44accfb5b0c4c7c146e666c9c7161a5b66e61720/data/en_US.txt'
+    };
 
     const SENTENCE_END_SET = new Set(['。', '！', '？', '!', '?', '.']);
     function katakanaToHiragana(str) {
@@ -3315,6 +3404,11 @@
         const sessionId = msg.sessionId;
         const timeoutMs = msg.timeoutMs || 20000;
         const mode = msg.mode || 'all';
+        const urls = (msg.urls && typeof msg.urls === 'object') ? msg.urls : DEFAULT_CDN_URLS;
+        const kuromojiJsUrl = urls.kuromojiJs || DEFAULT_CDN_URLS.kuromojiJs;
+        const kuromojiDicUrl = urls.kuromojiDic || DEFAULT_CDN_URLS.kuromojiDic;
+        const cmuJsonUrl = urls.cmuJson || DEFAULT_CDN_URLS.cmuJson;
+        const ipaTxtUrl = urls.ipaTxt || DEFAULT_CDN_URLS.ipaTxt;
         const startTime = Date.now();
         let finished = false;
 
@@ -3348,7 +3442,7 @@
 
             try {
               if (typeof kuromoji === 'undefined') {
-                importScripts(KUROMOJI_JS_URL);
+                importScripts(kuromojiJsUrl);
               }
             } catch (err) {
               const eMsg = 'Failed to load kuromoji.js: ' + (err && err.message ? err.message : String(err));
@@ -3382,7 +3476,7 @@
               };
             }
 
-            kuromoji.builder({ dicPath: KUROMOJI_DIC_URL }).build((err, tokenizer) => {
+            kuromoji.builder({ dicPath: kuromojiDicUrl }).build((err, tokenizer) => {
               if (OrigXHR) self.XMLHttpRequest = OrigXHR;
               if (err) {
                 const eMsg = err instanceof Error ? err.message : String(err);
@@ -3410,7 +3504,7 @@
           const tStart = Date.now();
           let tDlEnd = null;
           report('cmu', 'ダウンロード中', { startTs: tStart });
-          const pCmu = fetch(CMUDICT_JSON_URL, cmuCtrl ? { signal: cmuCtrl.signal } : undefined)
+          const pCmu = fetch(cmuJsonUrl, cmuCtrl ? { signal: cmuCtrl.signal } : undefined)
             .then(res => {
               if (!res.ok) throw new Error('CMUdict HTTP ' + res.status);
               return res.text();
@@ -3443,7 +3537,7 @@
           const tStart = Date.now();
           let tDlEnd = null;
           report('ipa', 'ダウンロード中', { startTs: tStart });
-          const pIpa = fetch(IPADICT_EN_US_URL, ipaCtrl ? { signal: ipaCtrl.signal } : undefined)
+          const pIpa = fetch(ipaTxtUrl, ipaCtrl ? { signal: ipaCtrl.signal } : undefined)
             .then(res => {
               if (!res.ok) throw new Error('ipa-dict HTTP ' + res.status);
               return res.text();
