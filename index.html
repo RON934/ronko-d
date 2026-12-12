@@ -80,6 +80,20 @@
       66%, 88% { opacity: 1; }
       96%, 100% { opacity: 0.2; }
     }
+    .limit-popup {
+      opacity: 0;
+      transform: translate(-50%, 16px);
+      transition: opacity 0.28s ease-out, transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .limit-popup.show {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+    .limit-popup.hide-up {
+      opacity: 0;
+      transform: translate(-50%, -16px);
+      transition: opacity 0.28s ease-in, transform 0.28s ease-in;
+    }
   </style>
 </head>
 <body class="bg-gradient-to-br from-rose-50 via-purple-50/70 to-sky-50 text-slate-800 min-h-screen flex flex-col transition-colors duration-300">
@@ -293,6 +307,11 @@
     <span id="toast-msg">コピーしました</span>
   </div>
 
+  <!-- Character Limit Popup -->
+  <div id="char-limit-popup" class="limit-popup fixed bottom-6 left-1/2 z-50 hidden items-center gap-2 bg-rose-50 text-rose-700 border border-rose-200 text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-xl shadow-lg whitespace-nowrap pointer-events-none">
+    <span>文字数が多すぎるよ！（35000字まで）</span>
+  </div>
+
   <!-- Main Content -->
   <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6">
 
@@ -352,6 +371,7 @@
             <i data-lucide="wand-2" class="w-4 h-4"></i>
             <span>ひらがな・読みに変換して編集欄へ反映</span>
           </button>
+          <p id="raw-length-warn" class="hidden text-[11px] text-slate-400 text-center">文章の内容や端末の性能によっては、変換に時間がかかることがあるよ！気を付けてね！</p>
 
           <!-- Preprocessing Analysis (Numbers, English, Unknowns, Debug) -->
           <div id="preprocess-analysis" class="space-y-2.5 text-xs"></div>
@@ -472,6 +492,7 @@
             <i data-lucide="unlock" class="w-4 h-4"></i>
             <span>元の文字を推測デコード</span>
           </button>
+          <p id="decode-length-warn" class="hidden text-[11px] text-slate-400 text-center">文章の内容や端末の性能によっては、変換に時間がかかることがあるよ！気を付けてね！</p>
         </div>
 
         <div class="bg-white/90 backdrop-blur-xs rounded-2xl border border-pink-100/90 shadow-sm p-4 sm:p-5 space-y-4">
@@ -543,76 +564,92 @@
 
         <div class="bg-white rounded-xl p-4 border border-orange-100 shadow-2xs space-y-3">
           <h3 class="font-bold text-slate-900 text-sm sm:text-base">1. 基本的な文字変換</h3>
-          <ul class="list-disc pl-5 space-y-2.5">
-            <li>
-              <strong>五十音の3行移動：</strong> 五十音の各行を3行先の文字に変換します。
-              <ul class="list-disc pl-5 mt-1 space-y-0.5">
-                <li>例：あいうえお → たちつてと</li>
-                <li>なにぬねの → やいゆえよ</li>
-                <li>まみむめも → わいうえを</li>
-                <li>らりるれろ → かきくけこ</li>
-                <li>わを → さそ</li>
-              </ul>
-              <p class="mt-1">カタカナも同じルールで変換し、カタカナのまま表記します。</p>
-            </li>
-            <li>
-              <strong>濁音・半濁音の変換：</strong> 各行を以下のように入れ替えます。
-              <ul class="list-disc pl-5 mt-1 space-y-0.5">
-                <li>が行 → だ行</li>
-                <li>ざ行 → ば行</li>
-                <li>だ行 → ぱ行</li>
-                <li>ば行 → が行</li>
-                <li>ぱ行 → ざ行</li>
-              </ul>
-            </li>
-            <li>
-              <strong>「ん」の変換：</strong> 元の文章にある「ん」を、登場するたびに「あ・い・う・え・お」の順に変換します。6回目からは再び「あ」に戻ります。登場回数は文章全体で数えます。
-            </li>
-            <li>
-              <strong>拗音の変換：</strong> 「きゃ・きゅ・きょ」など、小さな「ゃ・ゅ・ょ」が付いた文字は、以下のルールで変換します。
-              <div class="mt-2 overflow-x-auto border border-orange-100 rounded-lg max-w-xs">
-                <table class="w-full text-left border-collapse text-xs">
-                  <thead class="bg-orange-50/70 text-slate-800 border-b border-orange-100">
-                    <tr>
-                      <th class="py-1.5 px-3 font-semibold">変換前</th>
-                      <th class="py-1.5 px-3 font-semibold">変換後</th>
-                    </tr>
-                  </thead>
-                  <tbody class="divide-y divide-orange-50">
-                    <tr><td class="py-1 px-3">きゃ行</td><td class="py-1 px-3">しゃ行</td></tr>
-                    <tr><td class="py-1 px-3">ぎゃ行</td><td class="py-1 px-3">びゃ行</td></tr>
-                    <tr><td class="py-1 px-3">しゃ行</td><td class="py-1 px-3">じゃ行</td></tr>
-                    <tr><td class="py-1 px-3">じゃ行</td><td class="py-1 px-3">きゃ行</td></tr>
-                    <tr><td class="py-1 px-3">ちゃ行</td><td class="py-1 px-3">ぴゃ行</td></tr>
-                    <tr><td class="py-1 px-3">にゃ行</td><td class="py-1 px-3">ちゃ行</td></tr>
-                    <tr><td class="py-1 px-3">ひゃ行</td><td class="py-1 px-3">みゃ行</td></tr>
-                    <tr><td class="py-1 px-3">びゃ行</td><td class="py-1 px-3">ぎゃ行</td></tr>
-                    <tr><td class="py-1 px-3">ぴゃ行</td><td class="py-1 px-3">りゃ行</td></tr>
-                    <tr><td class="py-1 px-3">みゃ行</td><td class="py-1 px-3">にゃ行</td></tr>
-                    <tr><td class="py-1 px-3">りゃ行</td><td class="py-1 px-3">ひゃ行</td></tr>
-                  </tbody>
-                </table>
-              </div>
-              <p class="mt-1.5">「きゃ」が「しゃ」になるように、「きゅ」は「しゅ」、「きょ」は「しょ」になります。拗音はまとめて1文字として数え、ほかの変換は行いません。</p>
-            </li>
-            <li>
-              <strong>小書き文字「ぁ・ぃ・ぅ・ぇ・ぉ」の変換：</strong> 直前の文字と合わせて1文字として数え、小書き文字の部分だけを変換します。
-              <p class="mt-1 font-bold text-slate-900">ぁ → ぇ、ぃ → ぅ、ぅ → ぁ、ぇ → ぉ、ぉ → ぃ</p>
-              <p class="mt-1">カタカナも同様です。これらの組み合わせは、五十音・濁音・拗音・特殊な文字変換の対象外です。</p>
-            </li>
-            <li>
-              <strong>「ヴ」の扱い：</strong> 「ヴ」単体は変換せず、そのまま1文字として数えます。「ヴァ・ヴィ・ヴェ・ヴォ」などはまとめて1文字として数え、小書き文字の部分だけを変換します。
-            </li>
-            <li>
-              <strong>促音「っ・ッ」の扱い：</strong> 変換せず、そのまま1文字として数えます。ほかの変換も行いません。
-            </li>
-            <li>
-              <strong>記号・英語などの扱い：</strong> 句読点や記号、伸ばし棒「ー」、変換せずに残す設定にした英語は、そのまま表記し、文字数には含めません。ルールに対応していない文字は「?」に置き換えます。
-            </li>
-            <li>
-              <strong>文の区切り：</strong> 「。」「！」「？」「!」「?」「.」を文の終わりとし、文ごとに数えるカウンターをリセットします。ただし、規定外の文字から変換された「?」は文の終わりとして扱いません。また、改行によるリセットも行いません。
-            </li>
-          </ul>
+
+          <div class="space-y-1">
+            <h4 class="font-bold text-slate-900">五十音の3行移動</h4>
+            <p>五十音の各行を3行先の文字に変換します。</p>
+            <ul class="list-disc pl-5 space-y-0.5">
+              <li>例：あいうえお → たちつてと</li>
+              <li>なにぬねの → やいゆえよ</li>
+              <li>まみむめも → わいうえを</li>
+              <li>らりるれろ → かきくけこ</li>
+              <li>わを → さそ</li>
+            </ul>
+            <p>カタカナも同じルールで変換し、カタカナのまま表記します。</p>
+          </div>
+
+          <div class="space-y-1">
+            <h4 class="font-bold text-slate-900">濁音・半濁音の変換</h4>
+            <p>各行を以下のように入れ替えます。</p>
+            <ul class="list-disc pl-5 space-y-0.5">
+              <li>が行 → だ行</li>
+              <li>ざ行 → ば行</li>
+              <li>だ行 → ぱ行</li>
+              <li>ば行 → が行</li>
+              <li>ぱ行 → ざ行</li>
+            </ul>
+          </div>
+
+          <div class="space-y-1">
+            <h4 class="font-bold text-slate-900">「ん」の変換</h4>
+            <p>元の文章にある「ん」を、登場するたびに「あ・い・う・え・お」の順に変換します。6回目からは再び「あ」に戻ります。登場回数は文章全体で数えます。</p>
+          </div>
+
+          <div class="space-y-1">
+            <h4 class="font-bold text-slate-900">拗音の変換</h4>
+            <p>「きゃ・きゅ・きょ」など、小さな「ゃ・ゅ・ょ」が付いた文字は、以下のルールで変換します。</p>
+            <div class="mt-1.5 overflow-x-auto border border-orange-100 rounded-lg max-w-xs">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead class="bg-orange-50/70 text-slate-800 border-b border-orange-100">
+                  <tr>
+                    <th class="py-1.5 px-3 font-semibold">変換前</th>
+                    <th class="py-1.5 px-3 font-semibold">変換後</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-orange-50">
+                  <tr><td class="py-1 px-3">きゃ行</td><td class="py-1 px-3">しゃ行</td></tr>
+                  <tr><td class="py-1 px-3">ぎゃ行</td><td class="py-1 px-3">びゃ行</td></tr>
+                  <tr><td class="py-1 px-3">しゃ行</td><td class="py-1 px-3">じゃ行</td></tr>
+                  <tr><td class="py-1 px-3">じゃ行</td><td class="py-1 px-3">きゃ行</td></tr>
+                  <tr><td class="py-1 px-3">ちゃ行</td><td class="py-1 px-3">ぴゃ行</td></tr>
+                  <tr><td class="py-1 px-3">にゃ行</td><td class="py-1 px-3">ちゃ行</td></tr>
+                  <tr><td class="py-1 px-3">ひゃ行</td><td class="py-1 px-3">みゃ行</td></tr>
+                  <tr><td class="py-1 px-3">びゃ行</td><td class="py-1 px-3">ぎゃ行</td></tr>
+                  <tr><td class="py-1 px-3">ぴゃ行</td><td class="py-1 px-3">りゃ行</td></tr>
+                  <tr><td class="py-1 px-3">みゃ行</td><td class="py-1 px-3">にゃ行</td></tr>
+                  <tr><td class="py-1 px-3">りゃ行</td><td class="py-1 px-3">ひゃ行</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="mt-1">「きゃ」が「しゃ」になるように、「きゅ」は「しゅ」、「きょ」は「しょ」になります。拗音はまとめて1文字として数え、ほかの変換は行いません。</p>
+          </div>
+
+          <div class="space-y-1">
+            <h4 class="font-bold text-slate-900">小書き文字「ぁ・ぃ・ぅ・ぇ・ぉ」の変換</h4>
+            <p>直前の文字と合わせて1文字として数え、小書き文字の部分だけを変換します。</p>
+            <p class="font-bold text-slate-900">ぁ → ぇ、ぃ → ぅ、ぅ → ぁ、ぇ → ぉ、ぉ → ぃ</p>
+            <p>カタカナも同様です。これらの組み合わせは、五十音・濁音・拗音・特殊な文字変換の対象外です。</p>
+          </div>
+
+          <div class="space-y-1">
+            <h4 class="font-bold text-slate-900">「ヴ」の扱い</h4>
+            <p>「ヴ」単体は変換せず、そのまま1文字として数えます。「ヴァ・ヴィ・ヴェ・ヴォ」などはまとめて1文字として数え、小書き文字の部分だけを変換します。</p>
+          </div>
+
+          <div class="space-y-1">
+            <h4 class="font-bold text-slate-900">促音「っ・ッ」の扱い</h4>
+            <p>変換せず、そのまま1文字として数えます。ほかの変換も行いません。</p>
+          </div>
+
+          <div class="space-y-1">
+            <h4 class="font-bold text-slate-900">記号・英語などの扱い</h4>
+            <p>句読点や記号、伸ばし棒「ー」、変換せずに残す設定にした英語は、そのまま表記し、文字数には含めません。ルールに対応していない文字は「?」に置き換えます。</p>
+          </div>
+
+          <div class="space-y-1">
+            <h4 class="font-bold text-slate-900">文の区切り</h4>
+            <p>「。」「！」「？」「!」「?」「.」を文の終わりとし、文ごとに数えるカウンターをリセットします。ただし、規定外の文字から変換された「?」は文の終わりとして扱いません。また、改行によるリセットも行いません。</p>
+          </div>
         </div>
 
         <div class="bg-slate-50 rounded-xl p-4 border border-slate-200/70 space-y-3">
@@ -653,6 +690,12 @@
             <p>「ん」・拗音・促音・小書き文字との組み合わせ・「ヴ」・伸ばし棒「ー」の直前にある文字は、母音反転の対象外です。</p>
             <p>対象外の文字で母音反転の条件を満たした場合は、変換を保留し、後続の変換可能な文字へ持ち越します。</p>
           </div>
+        </div>
+
+        <div class="bg-amber-50/80 rounded-xl p-4 border border-amber-200/80 space-y-1.5">
+          <h3 class="font-bold text-slate-900 text-sm sm:text-base">変換できる文字数の上限について</h3>
+          <p>文字数が多い場合、端末やブラウザの負荷により処理に時間がかかったり、うまく作動しなくなったりする可能性があります。</p>
+          <p>そのため、変換総数は仮名変換前の入力文章で <strong>35000字まで</strong> としています（10000字以上になると注意表示が出ます）。</p>
         </div>
       </div>
     </div>
@@ -2027,10 +2070,73 @@
       if (window.lucide) lucide.createIcons();
     }
 
+    const WARN_TRANSFORM_CHARS = 10000;
+    const MAX_TRANSFORM_CHARS = 35000;
+    const BTN_PREPROCESS_DEFAULT_CLASS = 'w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-sm transition';
+    const BTN_PREPROCESS_BUSY_CLASS = 'w-full py-2.5 px-4 rounded-xl bg-sky-300 text-sky-950 font-semibold text-sm flex items-center justify-center gap-2 shadow-sm transition cursor-wait';
+    let charLimitHideTimer = null;
+    let charLimitCleanupTimer = null;
+
+    function updateRawLengthWarning() {
+      const rawEl = document.getElementById('raw-input');
+      const warnEl = document.getElementById('raw-length-warn');
+      if (!rawEl || !warnEl) return;
+      warnEl.classList.toggle('hidden', rawEl.value.length < WARN_TRANSFORM_CHARS);
+    }
+
+    function updateDecodeLengthWarning() {
+      const decEl = document.getElementById('decode-input');
+      const warnEl = document.getElementById('decode-length-warn');
+      if (!decEl || !warnEl) return;
+      warnEl.classList.toggle('hidden', decEl.value.length < WARN_TRANSFORM_CHARS);
+    }
+
+    function showCharLimitPopup() {
+      const el = document.getElementById('char-limit-popup');
+      if (!el) return;
+      if (charLimitHideTimer) { clearTimeout(charLimitHideTimer); charLimitHideTimer = null; }
+      if (charLimitCleanupTimer) { clearTimeout(charLimitCleanupTimer); charLimitCleanupTimer = null; }
+
+      el.classList.remove('hidden', 'show', 'hide-up');
+      el.classList.add('flex');
+      void el.offsetWidth;
+      el.classList.add('show');
+
+      charLimitHideTimer = setTimeout(() => {
+        el.classList.remove('show');
+        el.classList.add('hide-up');
+        charLimitCleanupTimer = setTimeout(() => {
+          el.classList.add('hidden');
+          el.classList.remove('flex', 'hide-up');
+        }, 300);
+      }, 2000);
+    }
+
+    function setPreprocessBusy(isBusy) {
+      const btn = document.getElementById('btn-preprocess');
+      if (!btn) return;
+      const label = btn.querySelector('span');
+      if (isBusy) {
+        btn.disabled = true;
+        btn.className = BTN_PREPROCESS_BUSY_CLASS;
+        if (label) label.textContent = '只今変換中だよ…';
+      } else {
+        btn.disabled = !dictionariesReady;
+        btn.className = BTN_PREPROCESS_DEFAULT_CLASS;
+        if (label) label.textContent = 'ひらがな・読みに変換して編集欄へ反映';
+      }
+    }
+
     async function runPreprocessAndEncrypt() {
       if (!dictionariesReady) return;
       const raw = document.getElementById('raw-input').value;
+      updateRawLengthWarning();
+      if (raw.length > MAX_TRANSFORM_CHARS) {
+        showCharLimitPopup();
+        return;
+      }
       const mySeq = preprocessSeq + 1;
+      setPreprocessBusy(true);
       try {
         const info = await requestWorkerPreprocess(raw);
         if (mySeq !== preprocessSeq) return;
@@ -2042,12 +2148,21 @@
         runEncrypt();
       } catch (err) {
         console.error('[PreprocessWorkerError]', err);
+      } finally {
+        if (mySeq === preprocessSeq) {
+          setPreprocessBusy(false);
+        }
       }
     }
 
     function runEncrypt() {
       if (!dictionariesReady) return;
+      const raw = document.getElementById('raw-input').value;
       const kana = document.getElementById('editable-kana').value;
+      if (raw.length > MAX_TRANSFORM_CHARS || kana.length > MAX_TRANSFORM_CHARS) {
+        showCharLimitPopup();
+        return;
+      }
       const { output, traces } = encryptText(kana);
       updateResultBox('cipher-output-text', 'cipher-output-placeholder', 'cipher-tsukuyomi-bg', output, true);
 
@@ -2072,6 +2187,11 @@
 
     function runDecode() {
       const cipher = document.getElementById('decode-input').value;
+      updateDecodeLengthWarning();
+      if (cipher.length > MAX_TRANSFORM_CHARS) {
+        showCharLimitPopup();
+        return;
+      }
       const { decoded, details } = decodeText(cipher);
       updateResultBox('decode-output-text', 'decode-output-placeholder', 'decode-tsukuyomi-bg', decoded, false);
 
@@ -2525,13 +2645,17 @@
         });
       });
 
+      document.getElementById('raw-input').addEventListener('input', updateRawLengthWarning);
+      document.getElementById('decode-input').addEventListener('input', updateDecodeLengthWarning);
       document.getElementById('btn-sample').addEventListener('click', () => {
         document.getElementById('raw-input').value = '2026年12月11日23時59分、A地点で3人と2匹に会った。I read the book yesterday.';
+        updateRawLengthWarning();
         runPreprocessAndEncrypt();
       });
       document.getElementById('btn-clear-raw').addEventListener('click', () => {
         document.getElementById('raw-input').value = '';
         document.getElementById('editable-kana').value = '';
+        updateRawLengthWarning();
         lastPreprocessInfo = null;
         manualOverrides = new Map();
         editingKey = null;
@@ -2574,8 +2698,11 @@
       ];
 
       const onExcludeChanged = () => {
-        if (dictionariesReady && currentMode === 'encrypt') runPreprocessAndEncrypt();
-        if (document.getElementById('decode-input').value.trim()) runDecode();
+        if (dictionariesReady && currentMode === 'encrypt') {
+          if (document.getElementById('raw-input').value.length <= MAX_TRANSFORM_CHARS) runPreprocessAndEncrypt();
+        }
+        const decVal = document.getElementById('decode-input').value;
+        if (decVal.trim() && decVal.length <= MAX_TRANSFORM_CHARS) runDecode();
       };
 
       const renderExcludeUI = (skipListElement = null) => {
